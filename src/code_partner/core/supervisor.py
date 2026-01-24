@@ -8,18 +8,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from ..config.settings import SupervisorSettings, load_settings
 from ..config.logging_config import TaskLoggingContext, setup_logging
-from ..models.task import Task, TaskStatus, SafetyLevel, TaskType
-from ..models.result import ExecutionResult, ClaudeResponse, PipelineResult
-from .task_queue import TaskQueue
-from .claude_invoker import ClaudeInvoker
-from .prompt_engine import PromptEngine
-from .parallel_executor import ParallelExecutor, calculate_parallel_batches
-from ..validation.pipeline import ValidationPipeline
+from ..config.settings import SupervisorSettings, load_settings
+from ..models.result import ExecutionResult, PipelineResult
+from ..models.task import Task, TaskStatus, TaskType
 from ..safety.guards import SafetyGuards
-from ..safety.night_mode import NightModeEnforcer, NightModeConfig
-from .intelligence import IntelligentSupervisor, ErrorAnalysis
+from ..safety.night_mode import NightModeConfig, NightModeEnforcer
+from ..validation.pipeline import ValidationPipeline
+from .claude_invoker import ClaudeInvoker
+from .intelligence import ErrorAnalysis, IntelligentSupervisor
+from .parallel_executor import ParallelExecutor
+from .prompt_engine import PromptEngine
+from .task_queue import TaskQueue
+
 # ScopeEnforcer imported when needed per-task
 
 logger = logging.getLogger("code_partner.supervisor")
@@ -299,7 +300,7 @@ class Supervisor:
                 if on_task_complete:
                     on_task_complete(task, result, stats)
 
-            batch_result = executor.execute_parallel(
+            executor.execute_parallel(
                 tasks=independent_tasks,
                 process_func=process_with_commit,
                 on_complete=on_batch_complete,
@@ -443,7 +444,7 @@ class Supervisor:
             # Check prompt safety
             violations = self.safety.check_prompt(prompt)
             if self.safety.has_blocking_violations(violations):
-                logger.error(f"Safety violation in prompt")
+                logger.error("Safety violation in prompt")
                 logger.error(self.safety.format_violations(violations))
                 last_error = f"Safety violation: {violations[0].description}"
                 task.increment_attempt(last_error)
@@ -837,7 +838,7 @@ class Supervisor:
     def _load_checkpoint(self) -> Optional[RunStats]:
         """Load progress from checkpoint file."""
         try:
-            with open(self._checkpoint_file, "r") as f:
+            with open(self._checkpoint_file) as f:
                 checkpoint = json.load(f)
             logger.info(f"Loaded checkpoint from {checkpoint['timestamp']}")
             return checkpoint.get("stats")

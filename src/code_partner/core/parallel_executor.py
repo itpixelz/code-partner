@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from ..models.task import Task, TaskStatus
 from ..models.result import ExecutionResult
+from ..models.task import Task, TaskStatus
 
 logger = logging.getLogger("code_partner.parallel_executor")
 
@@ -63,15 +63,15 @@ class ParallelExecutor:
 
         for task in runnable[1:]:
             # Check if this task depends on any task in our independent set
-            if not any(dep in independent_ids for dep in task.depends_on):
-                # Also check if any task in our set depends on this one
-                if not any(task.id in t.depends_on for t in independent):
-                    independent.append(task)
-                    independent_ids.add(task.id)
+            # and check if any task in our set depends on this one
+            if (not any(dep in independent_ids for dep in task.depends_on)
+                    and not any(task.id in t.depends_on for t in independent)):
+                independent.append(task)
+                independent_ids.add(task.id)
 
-                    # Limit to max_workers
-                    if len(independent) >= self.max_workers:
-                        break
+                # Limit to max_workers
+                if len(independent) >= self.max_workers:
+                    break
 
         return independent
 

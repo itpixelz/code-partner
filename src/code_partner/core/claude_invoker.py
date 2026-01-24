@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Optional
 
 from ..config.settings import ClaudeSettings
-from ..models.result import ClaudeResponse
 from ..models.exceptions import ClaudeInvocationError, ClaudeTimeoutError
+from ..models.result import ClaudeResponse
 
 logger = logging.getLogger("code_partner.claude_invoker")
 
@@ -38,12 +38,12 @@ class ClaudeInvoker:
                     exit_code=result.returncode,
                 )
             logger.debug(f"Claude CLI version: {result.stdout.strip()}")
-        except FileNotFoundError:
+        except FileNotFoundError as err:
             raise ClaudeInvocationError(
                 "Claude CLI not found. Please install it first: https://github.com/anthropics/claude-code"
-            )
-        except subprocess.TimeoutExpired:
-            raise ClaudeTimeoutError(10, "version check")
+            ) from err
+        except subprocess.TimeoutExpired as err:
+            raise ClaudeTimeoutError(10, "version check") from err
 
     def invoke(
         self,

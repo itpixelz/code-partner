@@ -3,7 +3,7 @@
 import pytest
 
 from code_partner.core.prompt_engine import PromptEngine
-from code_partner.models.task import Task, TaskType, TaskScope
+from code_partner.models.task import Task, TaskScope, TaskType
 
 
 class TestPromptEngine:
@@ -303,6 +303,6 @@ class TestTypeInstructions:
         """Test instructions contain meaningful content."""
         engine = PromptEngine()
 
-        for task_type, instructions in engine.TYPE_INSTRUCTIONS.items():
+        for _task_type, instructions in engine.TYPE_INSTRUCTIONS.items():
             assert len(instructions) > 50
             assert "1." in instructions  # Should have numbered steps

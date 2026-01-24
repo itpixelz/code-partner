@@ -1,19 +1,32 @@
 """Unit tests for data models."""
 
-import pytest
-from datetime import datetime, timedelta
+from datetime import datetime
 
-from code_partner.models.task import (
-    Task, TaskType, TaskStatus, Priority, SafetyLevel,
-    TaskScope, TaskMetadata
+import pytest
+
+from code_partner.models.exceptions import (
+    ClaudeInvocationError,
+    ClaudeTimeoutError,
+    CodePartnerError,
+    SafetyViolationError,
+    ScopeViolationError,
+    TaskNotFoundError,
+    TaskValidationError,
 )
 from code_partner.models.result import (
-    ClaudeResponse, ValidationResult, PipelineResult, ExecutionResult
+    ClaudeResponse,
+    ExecutionResult,
+    PipelineResult,
+    ValidationResult,
 )
-from code_partner.models.exceptions import (
-    CodePartnerError, TaskNotFoundError, TaskValidationError,
-    ClaudeInvocationError, ClaudeTimeoutError,
-    SafetyViolationError, ScopeViolationError
+from code_partner.models.task import (
+    Priority,
+    SafetyLevel,
+    Task,
+    TaskMetadata,
+    TaskScope,
+    TaskStatus,
+    TaskType,
 )
 
 

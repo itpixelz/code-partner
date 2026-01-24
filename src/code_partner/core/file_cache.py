@@ -2,7 +2,6 @@
 
 import hashlib
 import logging
-import os
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -140,7 +139,7 @@ class FileCache:
             return content
 
         # Read from disk
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             content = f.read()
 
         # Cache for future use
@@ -172,7 +171,7 @@ class FileCache:
         """
         directory = directory.resolve()
         to_invalidate = [
-            path for path in self._cache.keys()
+            path for path in self._cache
             if path.is_relative_to(directory)
         ]
 

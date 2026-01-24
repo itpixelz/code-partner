@@ -1,10 +1,11 @@
 """Unit tests for night mode module."""
 
-import pytest
 from datetime import datetime
 
+import pytest
+
+from code_partner.models.task import SafetyLevel, Task, TaskType
 from code_partner.safety.night_mode import NightModeConfig, NightModeEnforcer
-from code_partner.models.task import Task, TaskType, SafetyLevel
 
 
 class TestNightModeConfig:
@@ -149,9 +150,8 @@ class TestNightModeEnforcer:
         def test_day_time_allows_all_tasks(self):
             """Test that all tasks are allowed during day time."""
             enforcer = NightModeEnforcer()
-            day_time = datetime(2024, 1, 1, 12, 0)
 
-            # Monkey-patch the time check
+            # Monkey-patch the time check to simulate day time (12:00)
             original_method = enforcer.is_night_mode_active
             enforcer.is_night_mode_active = lambda t=None: False
 

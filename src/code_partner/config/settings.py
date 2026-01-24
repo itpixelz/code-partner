@@ -83,7 +83,7 @@ def load_settings(config_path: Optional[Path] = None) -> SupervisorSettings:
         config_path = Path("config.yaml")
 
     if config_path.exists():
-        with open(config_path, "r") as f:
+        with open(config_path) as f:
             file_data = yaml.safe_load(f)
             if file_data:
                 settings_data = file_data

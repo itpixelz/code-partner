@@ -1,14 +1,14 @@
 """Unit tests for Claude invoker module."""
 
-import pytest
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 import subprocess
+from unittest.mock import MagicMock, patch
 
-from code_partner.core.claude_invoker import ClaudeInvoker
+import pytest
+
 from code_partner.config.settings import ClaudeSettings
-from code_partner.models.result import ClaudeResponse
+from code_partner.core.claude_invoker import ClaudeInvoker
 from code_partner.models.exceptions import ClaudeInvocationError, ClaudeTimeoutError
+from code_partner.models.result import ClaudeResponse
 
 
 class TestClaudeInvoker:

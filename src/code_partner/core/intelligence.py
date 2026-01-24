@@ -3,11 +3,9 @@
 import json
 import logging
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
-from collections import defaultdict
 
 logger = logging.getLogger("code_partner.intelligence")
 
@@ -95,7 +93,7 @@ class CodeAnalyzer:
 
     def find_related_files(self, file_path: str) -> list[str]:
         """Find files related to the given file."""
-        ctx = self.analyze_file(file_path)
+        self.analyze_file(file_path)  # Populates cache as side-effect
         related = []
 
         # Find test file
@@ -198,8 +196,6 @@ class ErrorClassifier:
 
     def classify(self, error_text: str) -> ErrorAnalysis:
         """Classify an error and suggest a retry strategy."""
-        error_lower = error_text.lower()
-
         # Detect error type
         error_type = 'unknown'
         for etype, patterns in self.ERROR_PATTERNS.items():
@@ -296,10 +292,7 @@ class TaskDecomposer:
             return True
 
         # Decompose if moderate and failed multiple times
-        if complexity == 'moderate' and failure_count >= 2:
-            return True
-
-        return False
+        return complexity == 'moderate' and failure_count >= 2
 
     def suggest_subtasks(self, task) -> list[dict]:
         """Suggest how to decompose a task into subtasks."""
@@ -502,7 +495,7 @@ class IntelligentSupervisor:
         # Check if we've seen similar errors
         similar_fixes = self.memory.get_similar_fixes(analysis.error_type)
         if similar_fixes:
-            analysis.suggested_fix += f"\n\nPrevious successful fixes:\n- " + "\n- ".join(similar_fixes[-3:])
+            analysis.suggested_fix += "\n\nPrevious successful fixes:\n- " + "\n- ".join(similar_fixes[-3:])
 
         # Adjust strategy based on attempts
         if attempt >= 2 and analysis.retry_strategy == 'same':

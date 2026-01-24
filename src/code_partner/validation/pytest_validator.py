@@ -4,8 +4,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .validator_base import ValidatorBase
 from ..models.result import ValidationResult
+from .validator_base import ValidatorBase
 
 
 class PytestValidator(ValidatorBase):
@@ -56,13 +56,7 @@ class PytestValidator(ValidatorBase):
         for line in output.split("\n"):
             line = line.strip()
             # Capture FAILED and ERROR lines
-            if "FAILED" in line or "ERROR" in line:
-                errors.append(line)
-            # Capture assertion errors
-            elif line.startswith("E ") and "assert" in line.lower():
-                errors.append(line)
-            # Capture exception lines
-            elif line.startswith("E ") and "Error" in line:
+            if "FAILED" in line or "ERROR" in line or line.startswith("E ") and "assert" in line.lower() or line.startswith("E ") and "Error" in line:
                 errors.append(line)
 
         return errors

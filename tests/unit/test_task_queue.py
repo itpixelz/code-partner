@@ -1,14 +1,13 @@
 """Unit tests for TaskQueue class."""
 
 import json
-from pathlib import Path
 from datetime import datetime
 
 import pytest
 
 from code_partner.core.task_queue import TaskQueue
-from code_partner.models.task import Task, TaskType, TaskStatus, Priority, TaskScope, TaskMetadata
 from code_partner.models.exceptions import TaskNotFoundError
+from code_partner.models.task import Priority, Task, TaskMetadata, TaskScope, TaskStatus, TaskType
 
 
 @pytest.fixture
@@ -94,7 +93,7 @@ def test_load_creates_empty_file_if_not_exists(tmp_path):
     assert len(queue) == 0
 
     # Verify file structure
-    with open(tasks_file, "r") as f:
+    with open(tasks_file) as f:
         data = json.load(f)
     assert data["version"] == "1.0"
     assert data["tasks"] == []
@@ -146,7 +145,7 @@ def test_save_persists_tasks(tmp_path, sample_task):
     # Verify file was written
     assert tasks_file.exists()
 
-    with open(tasks_file, "r") as f:
+    with open(tasks_file) as f:
         data = json.load(f)
 
     assert data["version"] == "1.0"
@@ -160,7 +159,7 @@ def test_save_creates_parent_directory(tmp_path):
     tasks_file = tmp_path / "nested" / "dir" / "tasks.json"
     assert not tasks_file.parent.exists()
 
-    queue = TaskQueue(tasks_file)
+    TaskQueue(tasks_file)  # Creates directory on init
 
     assert tasks_file.parent.exists()
     assert tasks_file.exists()

@@ -1,19 +1,19 @@
 """Web dashboard server with full task management UI."""
 
+import contextlib
 import json
 import logging
+import subprocess
 import threading
 import time
-import subprocess
 from datetime import datetime
-from http.server import HTTPServer, BaseHTTPRequestHandler
-from pathlib import Path
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Optional
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import parse_qs, urlparse
 
-from ..core.task_queue import TaskQueue
 from ..config.settings import load_settings
-from ..models.task import TaskStatus, TaskType, Priority
+from ..core.task_queue import TaskQueue
+from ..models.task import TaskStatus
 
 logger = logging.getLogger("code_partner.dashboard")
 
@@ -1033,7 +1033,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
             # Load and update tasks file
             if settings.tasks_file.exists():
-                with open(settings.tasks_file, "r") as f:
+                with open(settings.tasks_file) as f:
                     file_data = json.load(f)
             else:
                 file_data = {"version": "1.0", "tasks": []}
@@ -1146,7 +1146,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             settings = load_settings()
 
             # Load, filter, and save
-            with open(settings.tasks_file, "r") as f:
+            with open(settings.tasks_file) as f:
                 data = json.load(f)
 
             data["tasks"] = [t for t in data["tasks"] if t["id"] != task_id]
@@ -1241,7 +1241,7 @@ Generate {count} tasks."""
                 task.setdefault("metadata", {})
 
             if settings.tasks_file.exists():
-                with open(settings.tasks_file, "r") as f:
+                with open(settings.tasks_file) as f:
                     file_data = json.load(f)
             else:
                 file_data = {"version": "1.0", "tasks": []}
@@ -1297,13 +1297,11 @@ class DashboardLogHandler(logging.Handler):
     """Logging handler that sends logs to the dashboard."""
 
     def emit(self, record):
-        try:
+        with contextlib.suppress(Exception):
             add_log(
                 message=self.format(record),
                 level=record.levelname,
             )
-        except Exception:
-            pass
 
 
 def setup_dashboard_logging():

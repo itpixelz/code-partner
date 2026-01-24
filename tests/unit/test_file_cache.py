@@ -1,13 +1,17 @@
 """Unit tests for file cache module."""
 
-import pytest
 import time
-from pathlib import Path
 from datetime import datetime
 
+import pytest
+
 from code_partner.core.file_cache import (
-    FileCache, CacheEntry, get_file_cache, cached_read,
-    invalidate_file, invalidate_directory
+    CacheEntry,
+    FileCache,
+    cached_read,
+    get_file_cache,
+    invalidate_directory,
+    invalidate_file,
 )
 
 
@@ -156,9 +160,8 @@ class TestFileCache:
             # Put back original in cache (simulating fresh cache)
             cache.put(test_file, "Hello, World!")
 
-            # Should still get cached version
-            content = cache.read_file(test_file)
-            # Note: This might get "Modified!" if mtime check catches it
+            # Should still get cached version (mtime check might catch modification)
+            _ = cache.read_file(test_file)
 
     class TestInvalidation:
         """Tests for invalidation methods."""

@@ -1,11 +1,12 @@
 """Task queue loading, filtering, and persistence."""
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Optional
 
-from ..models.task import Task, TaskStatus, Priority
 from ..models.exceptions import TaskNotFoundError
+from ..models.task import Priority, Task, TaskStatus
 
 
 class TaskQueue:
@@ -24,7 +25,7 @@ class TaskQueue:
             self.save()
             return
 
-        with open(self.tasks_file, "r") as f:
+        with open(self.tasks_file) as f:
             data = json.load(f)
 
         for task_data in data.get("tasks", []):

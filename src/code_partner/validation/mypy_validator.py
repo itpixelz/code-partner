@@ -4,8 +4,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .validator_base import ValidatorBase
 from ..models.result import ValidationResult
+from .validator_base import ValidatorBase
 
 
 class MypyValidator(ValidatorBase):
@@ -57,9 +57,7 @@ class MypyValidator(ValidatorBase):
         for line in output.split("\n"):
             line = line.strip()
             # Mypy format: path:line: error: message
-            if ": error:" in line:
-                errors.append(line)
-            elif ": note:" in line and "error" in line.lower():
+            if ": error:" in line or ": note:" in line and "error" in line.lower():
                 errors.append(line)
 
         return errors

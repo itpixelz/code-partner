@@ -1,15 +1,16 @@
 """Unit tests for validation pipeline and validators."""
 
-import pytest
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
+import pytest
+
+from code_partner.models.result import ValidationResult
+from code_partner.validation.mypy_validator import MypyValidator
 from code_partner.validation.pipeline import ValidationPipeline
-from code_partner.validation.validator_base import ValidatorBase
 from code_partner.validation.pytest_validator import PytestValidator
 from code_partner.validation.ruff_validator import RuffValidator
-from code_partner.validation.mypy_validator import MypyValidator
-from code_partner.models.result import ValidationResult
+from code_partner.validation.validator_base import ValidatorBase
 
 
 class TestValidatorBase:

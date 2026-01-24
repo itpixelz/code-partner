@@ -1,13 +1,14 @@
 """Unit tests for settings module."""
 
-import pytest
 import os
 from pathlib import Path
-from unittest.mock import patch
 
 from code_partner.config.settings import (
-    ClaudeSettings, SafetySettings, ValidationSettings,
-    SupervisorSettings, load_settings
+    ClaudeSettings,
+    SafetySettings,
+    SupervisorSettings,
+    ValidationSettings,
+    load_settings,
 )
 
 

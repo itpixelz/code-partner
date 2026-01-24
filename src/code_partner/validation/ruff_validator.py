@@ -4,8 +4,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .validator_base import ValidatorBase
 from ..models.result import ValidationResult
+from .validator_base import ValidatorBase
 
 
 class RuffValidator(ValidatorBase):

@@ -4,11 +4,11 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from .validator_base import ValidatorBase
+from ..models.result import PipelineResult, ValidationResult
+from .mypy_validator import MypyValidator
 from .pytest_validator import PytestValidator
 from .ruff_validator import RuffValidator
-from .mypy_validator import MypyValidator
-from ..models.result import ValidationResult, PipelineResult
+from .validator_base import ValidatorBase
 
 logger = logging.getLogger("code_partner.validation")
 

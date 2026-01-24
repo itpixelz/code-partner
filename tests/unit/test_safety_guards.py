@@ -1,7 +1,8 @@
 """Unit tests for safety guards module."""
 
-import pytest
 from pathlib import Path
+
+import pytest
 
 from code_partner.safety.guards import SafetyGuards, SafetyViolation
 

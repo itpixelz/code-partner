@@ -284,7 +284,6 @@ Focus on making the tests pass and fixing any linting issues.
         base_prompt = self.generate_prompt(task)
 
         # Analyze error type
-        error_lower = previous_error.lower()
         error_analysis = self._analyze_error(previous_error)
 
         retry_section = f"""

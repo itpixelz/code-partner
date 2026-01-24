@@ -4,8 +4,8 @@ import fnmatch
 from pathlib import Path
 from typing import Optional
 
-from ..models.task import TaskScope
 from ..models.exceptions import ScopeViolationError
+from ..models.task import TaskScope
 
 
 class ScopeEnforcer:

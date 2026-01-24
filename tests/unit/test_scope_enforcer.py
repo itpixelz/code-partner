@@ -1,11 +1,12 @@
 """Unit tests for scope enforcer module."""
 
-import pytest
 from pathlib import Path
 
-from code_partner.safety.scope_enforcer import ScopeEnforcer, create_scope_enforcer
-from code_partner.models.task import TaskScope
+import pytest
+
 from code_partner.models.exceptions import ScopeViolationError
+from code_partner.models.task import TaskScope
+from code_partner.safety.scope_enforcer import ScopeEnforcer, create_scope_enforcer
 
 
 class TestScopeEnforcer:

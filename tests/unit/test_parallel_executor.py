@@ -1,14 +1,16 @@
 """Unit tests for parallel executor module."""
 
-import pytest
-from unittest.mock import MagicMock
 import time
 
+import pytest
+
 from code_partner.core.parallel_executor import (
-    ParallelExecutor, ParallelExecutionResult, calculate_parallel_batches
+    ParallelExecutionResult,
+    ParallelExecutor,
+    calculate_parallel_batches,
 )
-from code_partner.models.task import Task, TaskType, TaskStatus
 from code_partner.models.result import ExecutionResult
+from code_partner.models.task import Task, TaskStatus, TaskType
 
 
 class TestParallelExecutionResult:

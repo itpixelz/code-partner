@@ -2,22 +2,18 @@
 
 import argparse
 import json
+import logging
 import subprocess
 import sys
-import logging
-from datetime import datetime
 from pathlib import Path
 
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
-from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn
-from rich.live import Live
-from rich.layout import Layout
-from rich.text import Text
+from rich.progress import BarColumn, Progress, SpinnerColumn, TaskProgressColumn, TextColumn
+from rich.table import Table
 
-from .core.task_queue import TaskQueue, create_initial_tasks_file
 from .config.settings import load_settings
+from .core.task_queue import TaskQueue, create_initial_tasks_file
 from .validation.pipeline import ValidationPipeline
 
 console = Console()
@@ -79,7 +75,7 @@ class QuietSupervisor:
             self.progress = progress
 
             self.main_task = progress.add_task(
-                f"Starting...",
+                "Starting...",
                 total=total_pending,
                 cost=0.0,
                 elapsed="0:00"
@@ -95,7 +91,7 @@ class QuietSupervisor:
                 self.active_tasks[task.id] = "running"
 
                 # Build status line showing all active tasks
-                active_str = " | ".join([f"[yellow]⟳[/yellow] {tid}" for tid in self.active_tasks.keys()])
+                active_str = " | ".join([f"[yellow]⟳[/yellow] {tid}" for tid in self.active_tasks])
 
                 progress.update(
                     self.main_task,
@@ -128,7 +124,7 @@ class QuietSupervisor:
                 # Update progress bar
                 completed_count = stats.completed + stats.failed + stats.escalated
                 if self.active_tasks:
-                    active_str = " | ".join([f"[yellow]⟳[/yellow] {tid}" for tid in self.active_tasks.keys()])
+                    active_str = " | ".join([f"[yellow]⟳[/yellow] {tid}" for tid in self.active_tasks])
                     desc = f"Running: {active_str}"
                 else:
                     desc = f"[green]Completed {completed_count}/{total_pending}[/green]"
@@ -516,7 +512,7 @@ def cmd_import_github(args: argparse.Namespace) -> int:
         # Convert to tasks
         tasks = []
         for issue in issues:
-            labels = [l["name"].lower() for l in issue.get("labels", [])]
+            labels = [label["name"].lower() for label in issue.get("labels", [])]
 
             task_type = "feature"
             if "bug" in labels:
@@ -553,7 +549,7 @@ def cmd_import_github(args: argparse.Namespace) -> int:
         # Load and update tasks file
         settings = load_settings()
         if settings.tasks_file.exists():
-            with open(settings.tasks_file, "r") as f:
+            with open(settings.tasks_file) as f:
                 data = json.load(f)
         else:
             data = {"version": "1.0", "tasks": []}
@@ -617,8 +613,8 @@ def cmd_reset(args: argparse.Namespace) -> int:
 def cmd_generate(args: argparse.Namespace) -> int:
     """Generate tasks using Claude CLI."""
     try:
-        import subprocess
         import json
+        import subprocess
 
         settings = load_settings()
 
@@ -655,7 +651,7 @@ IMPORTANT:
 
 Generate {args.count} tasks."""
 
-        console.print(f"\n[bold]Generating tasks with Claude CLI...[/bold]")
+        console.print("\n[bold]Generating tasks with Claude CLI...[/bold]")
         console.print(f"[dim]Goal: {args.goal}[/dim]\n")
 
         with console.status("[cyan]Claude is analyzing the codebase...[/cyan]"):
@@ -702,7 +698,7 @@ Generate {args.count} tasks."""
 
         # Load existing tasks
         if settings.tasks_file.exists():
-            with open(settings.tasks_file, "r") as f:
+            with open(settings.tasks_file) as f:
                 data = json.load(f)
         else:
             data = {"version": "1.0", "tasks": []}
@@ -811,7 +807,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                     console.print(f"    [dim]...and {len(insight.estimated_files) - 5} more[/dim]")
 
             if insight.potential_risks:
-                console.print(f"  [bold]Potential Risks:[/bold]")
+                console.print("  [bold]Potential Risks:[/bold]")
                 for risk in insight.potential_risks:
                     console.print(f"    [yellow]⚠[/yellow] {risk}")
 
@@ -819,13 +815,13 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                 console.print(f"  [bold]Similar Completed:[/bold] {', '.join(insight.similar_completed_tasks)}")
 
             if args.verbose:
-                console.print(f"\n  [bold]Suggested Approach:[/bold]")
+                console.print("\n  [bold]Suggested Approach:[/bold]")
                 for line in insight.suggested_approach.split('\n'):
                     console.print(f"    {line}")
 
                 if insight.related_code:
-                    console.print(f"\n  [bold]Related Code Context:[/bold]")
-                    for file_path, snippet in list(insight.related_code.items())[:2]:
+                    console.print("\n  [bold]Related Code Context:[/bold]")
+                    for file_path, _snippet in list(insight.related_code.items())[:2]:
                         console.print(f"    [dim]{file_path}[/dim]")
 
             console.print()
@@ -842,7 +838,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         # Check learning memory
         success_rate = intelligence.memory.get_success_rate()
         if intelligence.memory.data['task_outcomes']:
-            console.print(f"\n[bold]Learning Memory:[/bold]")
+            console.print("\n[bold]Learning Memory:[/bold]")
             console.print(f"  Historical Success Rate: {success_rate * 100:.0f}%")
             console.print(f"  Tasks Recorded: {len(intelligence.memory.data['task_outcomes'])}")
 
@@ -887,7 +883,7 @@ def cmd_add(args: argparse.Namespace) -> int:
 
         # Load existing tasks
         if settings.tasks_file.exists():
-            with open(settings.tasks_file, "r") as f:
+            with open(settings.tasks_file) as f:
                 data = json.load(f)
         else:
             data = {"version": "1.0", "tasks": []}
@@ -916,8 +912,8 @@ def cmd_add(args: argparse.Namespace) -> int:
 def cmd_dashboard(args: argparse.Namespace) -> int:
     """Run the web dashboard."""
     try:
-        from .dashboard.server import DashboardServer, setup_dashboard_logging
         from .core.supervisor import Supervisor
+        from .dashboard.server import DashboardServer, setup_dashboard_logging
 
         setup_dashboard_logging()
 

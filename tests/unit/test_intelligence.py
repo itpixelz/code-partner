@@ -1,15 +1,19 @@
 """Unit tests for intelligence module."""
 
+
 import pytest
-import json
-from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 from code_partner.core.intelligence import (
-    CodeAnalyzer, CodeContext, ErrorClassifier, ErrorAnalysis,
-    TaskDecomposer, LearningMemory, IntelligentSupervisor, TaskInsight
+    CodeAnalyzer,
+    CodeContext,
+    ErrorAnalysis,
+    ErrorClassifier,
+    IntelligentSupervisor,
+    LearningMemory,
+    TaskDecomposer,
+    TaskInsight,
 )
-from code_partner.models.task import Task, TaskType, TaskScope
+from code_partner.models.task import Task, TaskScope, TaskType
 
 
 class TestCodeContext:

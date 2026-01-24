@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
     from ..models.task import Task
@@ -58,12 +58,11 @@ class NightModeEnforcer:
             )
 
         # Check safety level
-        if self.config.require_safe_auto_only:
-            if task.safety.value != "safe-auto":
-                return False, (
-                    f"Only 'safe-auto' tasks allowed during night mode, "
-                    f"got '{task.safety.value}'"
-                )
+        if self.config.require_safe_auto_only and task.safety.value != "safe-auto":
+            return False, (
+                f"Only 'safe-auto' tasks allowed during night mode, "
+                f"got '{task.safety.value}'"
+            )
 
         return True, None
 

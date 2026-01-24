@@ -1,8 +1,8 @@
 """Shared pytest fixtures for code-partner tests."""
 
 import json
+
 import pytest
-from pathlib import Path
 
 
 @pytest.fixture
