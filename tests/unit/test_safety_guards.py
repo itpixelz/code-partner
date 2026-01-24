@@ -37,7 +37,7 @@ class TestSafetyGuards:
 
             assert len(violations) > 0
             assert any(v.severity == "block" for v in violations)
-            assert any("rm" in v.description.lower() for v in violations)
+            assert any("recursive delete" in v.description.lower() for v in violations)
 
         def test_detects_rm_rf_home(self):
             """Test detection of rm -rf ~."""

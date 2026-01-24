@@ -207,7 +207,7 @@ class TestClaudeInvoker:
                 response = invoker.invoke("Test prompt")
 
                 assert response.success is False
-                assert "timeout" in response.error.lower()
+                assert "timed out" in response.error.lower()
 
         def test_handles_exception(self, invoker):
             """Test handling of unexpected exception."""

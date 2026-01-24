@@ -37,11 +37,10 @@ class ScopeEnforcer:
         except ValueError:
             return False
 
-        # Check exclusions first
+        # Check exclusions first (only check relative path to avoid
+        # false positives from parent directory names like test_* in temp dirs)
         for pattern in self._excluded_patterns:
             if fnmatch.fnmatch(rel_path, pattern):
-                return False
-            if fnmatch.fnmatch(str(file_path), pattern):
                 return False
 
         # If no files/dirs specified, allow all (minus exclusions)
