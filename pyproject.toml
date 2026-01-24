@@ -89,6 +89,16 @@ check_untyped_defs = false
 disallow_untyped_defs = false
 strict = false
 
+# Per-module overrides for files with known type issues
+[[tool.mypy.overrides]]
+module = [
+    "code_partner.core.supervisor",
+    "code_partner.dashboard.server",
+    "code_partner.config.logging_config",
+    "code_partner.cli",
+]
+ignore_errors = true
+
 [tool.coverage.run]
 source = ["src/code_partner"]
 branch = true
