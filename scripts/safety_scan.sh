@@ -92,7 +92,7 @@ echo "Checking for personal/company identifiers..."
 echo "------------------------------------------"
 
 # Personal identifiers (customize these for your organization)
-search_pattern "@[a-zA-Z0-9.-]\+\.[a-zA-Z]\{2,\}" "Email addresses" "example\.com\|example\.org\|users\.noreply\.github\.com"
+search_pattern "@[a-zA-Z0-9.-]\+\.[a-zA-Z]\{2,\}" "Email addresses" "example\.com\|example\.org\|users\.noreply\.github\.com\|@pytest\|@dataclass\|@property\|@staticmethod\|@classmethod\|@abstractmethod\|@override\|@functools\|@contextlib\|@typing\|@patch\|@mock"
 
 echo ""
 echo "Checking for debug/dev artifacts..."
