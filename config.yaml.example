@@ -1,0 +1,48 @@
+# Code Partner Configuration Example
+# Copy this file to config.yaml and customize as needed
+
+# Project settings
+project_root: "."
+tasks_file: "tasks.json"
+log_level: "INFO"
+log_file: "logs/supervisor.log"
+
+# Claude CLI settings
+claude:
+  model: "sonnet"                    # haiku, sonnet, or opus
+  timeout_seconds: 1800              # 30 minutes default
+  max_budget_usd: null               # Optional budget limit per task
+  skip_permissions: true             # Required for automation
+
+# Safety settings
+safety:
+  night_mode_enabled: true
+  night_mode_start_hour: 22          # 10 PM
+  night_mode_end_hour: 6             # 6 AM
+  night_mode_allowed_types:
+    - "test"
+    - "docs"
+  blocked_patterns:
+    - "**/.env*"
+    - "**/secrets*"
+    - "**/*.key"
+    - "**/*.pem"
+    - "**/*_rsa"
+    - "**/credentials*"
+  max_file_changes_per_task: 20
+  require_git_clean_start: false
+
+# Validation settings
+validation:
+  default_validators:
+    - "pytest"
+    - "ruff"
+  pytest_args:
+    - "-v"
+    - "--tb=short"
+  ruff_args:
+    - "check"
+    - "--fix"
+  mypy_args:
+    - "--ignore-missing-imports"
+  fail_fast: false
