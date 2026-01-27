@@ -77,6 +77,47 @@ You are implementing a new feature. Follow these steps:
 """,
     }
 
+    MINIMAL_TEMPLATE = """## Task: {task_id}
+**Goal**: {goal}
+
+### Scope
+{scope_section}
+
+### Success Criteria
+{done_when_section}
+
+Work autonomously. Only modify files in scope. Stop when criteria are met.
+"""
+
+    def generate_minimal_prompt(self, task: Task) -> str:
+        """Generate a minimal prompt for simple tasks (~200 tokens)."""
+        scope_section = self._format_scope(task)
+        done_when_section = self._format_done_when(task)
+
+        return self.MINIMAL_TEMPLATE.format(
+            task_id=task.id,
+            goal=task.goal,
+            scope_section=scope_section,
+            done_when_section=done_when_section,
+        )
+
+    def generate_prompt_for_complexity(self, task: Task, complexity: str = "moderate",
+                                       prior_context: str = "",
+                                       project_patterns: str = "") -> str:
+        """Generate a prompt sized to task complexity with optional context."""
+        if complexity == "simple":
+            prompt = self.generate_minimal_prompt(task)
+        else:
+            prompt = self.generate_prompt(task)
+
+        if project_patterns:
+            prompt += f"\n\n### Project Patterns\nFollow these conventions:\n{project_patterns}\n"
+
+        if prior_context:
+            prompt += f"\n\n### Prior Work (from dependency tasks)\n{prior_context}\n"
+
+        return prompt
+
     def generate_prompt(self, task: Task) -> str:
         """Generate a complete prompt for the given task.
 
@@ -467,3 +508,66 @@ Only modify files explicitly listed in the task scope.""",
 4. Fix the root cause, not just the symptom
 5. Test thoroughly before completing"""
         }
+
+    def generate_retry_with_diff_prompt(
+        self,
+        task: Task,
+        previous_error: str,
+        partial_diff: str,
+        attempt_number: int,
+    ) -> str:
+        """Generate a retry prompt that includes the partial diff from the failed attempt."""
+        base_prompt = self.generate_prompt(task)
+
+        return f"""{base_prompt}
+
+---
+
+### Continuing From Partial Work (Attempt {attempt_number}/{task.max_retries})
+
+The previous attempt made progress but failed. Here's what was changed so far:
+
+```diff
+{partial_diff[:5000]}
+```
+
+**Error encountered:**
+```
+{previous_error[:2000]}
+```
+
+Continue from where the previous attempt left off. Fix the error and complete the remaining work.
+Do NOT redo work that's already been done correctly.
+"""
+
+    def generate_batch_prompt(self, tasks: list[Task]) -> str:
+        """Generate a single prompt for multiple related tasks."""
+        sections = []
+        for i, task in enumerate(tasks, 1):
+            scope = self._format_scope(task)
+            done_when = self._format_done_when(task)
+            sections.append(f"""## Task {i}: {task.id}
+**Type**: {task.type.value}
+**Goal**: {task.goal}
+
+### Scope
+{scope}
+
+### Success Criteria
+{done_when}
+""")
+
+        return f"""You are a senior software engineer working on multiple related automated tasks.
+Complete ALL of the following tasks in order. Work autonomously without asking questions.
+Only modify files within each task's specified scope.
+
+{'---'.join(sections)}
+
+**Important Rules:**
+- Complete each task fully before moving to the next
+- Only modify files within each task's specified scope
+- Stop when all success criteria are met for all tasks
+- If you encounter a blocking issue, explain it clearly and stop
+
+After completing all tasks, provide a brief summary of changes made for each task.
+"""

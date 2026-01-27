@@ -31,6 +31,16 @@ class PytestValidator(ValidatorBase):
             ]
             if test_files:
                 cmd.extend(test_files)
+            else:
+                # Scope provided but no test files found - nothing to test
+                return ValidationResult(
+                    validator_name=self.name,
+                    passed=True,
+                    output="No test files in scope to run",
+                    errors=[],
+                    warnings=[],
+                    duration_seconds=0.0,
+                )
 
         start_time = time.time()
         exit_code, stdout, stderr = self._run_command(cmd)

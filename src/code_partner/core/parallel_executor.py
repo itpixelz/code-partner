@@ -41,7 +41,7 @@ class ParallelExecutor:
         completed_ids: set[str],
     ) -> list[Task]:
         """
-        Find tasks that can run in parallel (no dependencies on each other).
+        Find tasks that can run in parallel (no dependencies and no scope overlap).
 
         Args:
             tasks: List of pending tasks
@@ -56,24 +56,39 @@ class ParallelExecutor:
         if not runnable:
             return []
 
-        # Group by independence - tasks that don't depend on each other
-        # Start with first task
+        # Group by independence - no dependencies AND no scope overlap
         independent = [runnable[0]]
         independent_ids = {runnable[0].id}
+        independent_scope = self._get_scope_set(runnable[0])
 
         for task in runnable[1:]:
-            # Check if this task depends on any task in our independent set
-            # and check if any task in our set depends on this one
-            if (not any(dep in independent_ids for dep in task.depends_on)
-                    and not any(task.id in t.depends_on for t in independent)):
-                independent.append(task)
-                independent_ids.add(task.id)
+            # Check dependency independence
+            if (any(dep in independent_ids for dep in task.depends_on)
+                    or any(task.id in t.depends_on for t in independent)):
+                continue
 
-                # Limit to max_workers
-                if len(independent) >= self.max_workers:
-                    break
+            # Check scope overlap (no shared files)
+            task_scope = self._get_scope_set(task)
+            if task_scope & independent_scope:
+                logger.debug(f"Skipping {task.id} - scope overlap with running tasks")
+                continue
+
+            independent.append(task)
+            independent_ids.add(task.id)
+            independent_scope.update(task_scope)
+
+            # Limit to max_workers
+            if len(independent) >= self.max_workers:
+                break
 
         return independent
+
+    @staticmethod
+    def _get_scope_set(task: Task) -> set[str]:
+        """Get all paths in a task's scope as a set."""
+        paths = set(task.scope.files)
+        paths.update(task.scope.directories)
+        return paths
 
     def execute_parallel(
         self,

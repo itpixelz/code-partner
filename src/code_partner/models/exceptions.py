@@ -73,6 +73,17 @@ class SafetyViolationError(CodePartnerError):
         self.context_snippet = context_snippet
 
 
+class StallDetectedError(ClaudeInvocationError):
+    """Raised when Claude CLI appears stalled (no output for extended period)."""
+
+    def __init__(self, stall_seconds: int, prompt_preview: Optional[str] = None):
+        super().__init__(
+            f"Claude CLI stalled - no output for {stall_seconds} seconds",
+            prompt_preview=prompt_preview,
+        )
+        self.stall_seconds = stall_seconds
+
+
 class ScopeViolationError(SafetyViolationError):
     """Raised when a file modification is outside the allowed scope."""
 
