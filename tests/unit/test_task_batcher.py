@@ -1,5 +1,7 @@
 """Unit tests for TaskBatcher class."""
 
+from typing import Optional
+
 import pytest
 
 from code_partner.core.task_batcher import TaskBatcher
@@ -9,9 +11,9 @@ from code_partner.models.task import Priority, Task, TaskScope, TaskStatus, Task
 def _make_task(
     task_id: str,
     task_type: TaskType = TaskType.FIX,
-    files: list[str] | None = None,
-    directories: list[str] | None = None,
-    depends_on: list[str] | None = None,
+    files: Optional[list[str]] = None,
+    directories: Optional[list[str]] = None,
+    depends_on: Optional[list[str]] = None,
     status: TaskStatus = TaskStatus.PENDING,
 ) -> Task:
     """Helper to create a minimal task for batcher tests."""

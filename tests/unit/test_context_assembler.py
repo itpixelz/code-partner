@@ -1,5 +1,6 @@
 """Unit tests for context assembly from completed dependency tasks."""
 
+from typing import Optional
 
 import pytest
 
@@ -9,10 +10,10 @@ from code_partner.models.task import Task, TaskScope
 
 def _make_task(
     task_id: str,
-    depends_on: list[str] | None = None,
-    scope_files: list[str] | None = None,
-    scope_dirs: list[str] | None = None,
-    modified_files: list[str] | None = None,
+    depends_on: Optional[list[str]] = None,
+    scope_files: Optional[list[str]] = None,
+    scope_dirs: Optional[list[str]] = None,
+    modified_files: Optional[list[str]] = None,
 ) -> Task:
     """Helper to create a Task with minimal required fields."""
     task = Task(

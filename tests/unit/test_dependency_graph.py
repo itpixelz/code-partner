@@ -1,5 +1,7 @@
 """Unit tests for DependencyGraph class."""
 
+from typing import Optional
+
 import pytest
 
 from code_partner.core.dependency_graph import DependencyGraph
@@ -8,7 +10,7 @@ from code_partner.models.task import Priority, Task, TaskScope, TaskStatus, Task
 
 def _make_task(
     task_id: str,
-    depends_on: list[str] | None = None,
+    depends_on: Optional[list[str]] = None,
     status: TaskStatus = TaskStatus.PENDING,
     task_type: TaskType = TaskType.FIX,
 ) -> Task:
