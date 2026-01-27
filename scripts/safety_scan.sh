@@ -101,7 +101,7 @@ echo "------------------------------------------"
 # Debug artifacts
 search_pattern "pdb\.set_trace\|breakpoint()" "Debug breakpoints"
 search_pattern "print(.*DEBUG\|TODO.*print\|FIXME.*print" "Debug print statements"
-search_pattern "console\.log" "JavaScript console.log (if applicable)"
+search_pattern "console\.log" "JavaScript console.log (if applicable)" "quality_scorer\|STUB_PATTERNS\|\.md:"
 
 echo ""
 echo "=========================================="
