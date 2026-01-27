@@ -442,13 +442,8 @@ class IntelligentSupervisor:
             if outcome['success'] and outcome['task_type'] == task.type.value:
                 similar_tasks.append(outcome['task_id'])
 
-        # Determine recommended model
-        if complexity == 'simple' or task.type.value == 'docs':
-            recommended_model = 'haiku'
-        elif complexity == 'complex':
-            recommended_model = 'sonnet'  # Could be opus for very complex
-        else:
-            recommended_model = 'sonnet'
+        # Determine recommended model with complexity-aware tiering
+        recommended_model = self._recommend_model(task, complexity)
 
         # Identify potential risks
         risks = []
@@ -471,6 +466,47 @@ class IntelligentSupervisor:
             potential_risks=risks,
             recommended_model=recommended_model,
         )
+
+    # Keywords that indicate simple tasks suitable for haiku
+    SIMPLE_TASK_KEYWORDS = [
+        '__init__', 'init.py', 'index.ts', 'urls.py', 'admin.py',
+        'export all', 'register', 'barrel file', 'routing',
+    ]
+
+    # Keywords that indicate complex tasks requiring opus
+    COMPLEX_TASK_KEYWORDS = [
+        'ai ', 'machine learning', 'mcp', 'stripe', 'payment processing',
+        'pdf generation', 'email template', 'celery', 'websocket',
+        'real-time', 'integration test', 'e2e test', 'complex',
+    ]
+
+    def _recommend_model(self, task, complexity: str) -> str:
+        """Recommend model based on task complexity and content."""
+        goal_lower = task.goal.lower()
+
+        # Simple tasks -> haiku (fast, cheap)
+        if complexity == 'simple' or task.type.value == 'docs':
+            return 'haiku'
+
+        # Check for simple task keywords
+        if any(kw in goal_lower for kw in self.SIMPLE_TASK_KEYWORDS):
+            return 'haiku'
+
+        # Complex tasks -> opus (highest quality)
+        if complexity == 'complex':
+            # Check for truly complex keywords
+            if any(kw in goal_lower for kw in self.COMPLEX_TASK_KEYWORDS):
+                return 'opus'
+            # Complex but not keyword-matching -> sonnet
+            return 'sonnet'
+
+        # Check scope size - many files = more complex
+        file_count = len(task.scope.files) + len(task.scope.directories)
+        if file_count > 5:
+            return 'sonnet'
+
+        # Default: sonnet for moderate tasks
+        return 'sonnet'
 
     def _suggest_approach(self, task, complexity: str) -> str:
         """Suggest an approach for the task."""

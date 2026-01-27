@@ -57,6 +57,9 @@ class TaskMetadata(BaseModel):
     assigned_model: Optional[str] = None
     execution_logs: list[str] = Field(default_factory=list)
     total_cost_usd: float = 0.0
+    quality_score: Optional[float] = None
+    modified_files: list[str] = Field(default_factory=list)
+    skipped_reason: Optional[str] = None
 
 
 class Task(BaseModel):

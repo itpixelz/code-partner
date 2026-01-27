@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..models.result import PipelineResult, ValidationResult
+from .build_validator import AngularBuildValidator, DjangoBuildValidator
 from .mypy_validator import MypyValidator
 from .pytest_validator import PytestValidator
 from .ruff_validator import RuffValidator
@@ -20,6 +21,8 @@ class ValidationPipeline:
         "pytest": PytestValidator,
         "ruff": RuffValidator,
         "mypy": MypyValidator,
+        "django_check": DjangoBuildValidator,
+        "angular_build": AngularBuildValidator,
     }
 
     def __init__(

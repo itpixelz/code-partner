@@ -29,7 +29,15 @@ class RuffValidator(ValidatorBase):
             if py_files:
                 cmd.extend(py_files)
             else:
-                cmd.append(".")
+                # No .py files in scope - nothing to lint
+                return ValidationResult(
+                    validator_name=self.name,
+                    passed=True,
+                    output="No Python files in scope to lint",
+                    errors=[],
+                    warnings=[],
+                    duration_seconds=0.0,
+                )
         else:
             cmd.append(".")
 

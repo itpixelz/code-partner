@@ -13,8 +13,23 @@ class ClaudeSettings(BaseModel):
     model: str = "sonnet"
     timeout_seconds: int = 1800  # 30 minutes
     max_budget_usd: Optional[float] = None
-    permission_mode: str = "default"
-    skip_permissions: bool = True  # Use --dangerously-skip-permissions
+    permission_mode: str = "acceptEdits"  # acceptEdits|plan|full (safer than skip_permissions)
+    skip_permissions: bool = False  # Deprecated: use permission_mode instead
+    stall_timeout_seconds: int = 300  # Kill if no output for 5 min
+    session_reuse: bool = True  # Reuse sessions for related tasks
+    max_turns: int = 50  # Max agentic turns per task (prevents runaway loops)
+    fallback_model: Optional[str] = "sonnet"  # Fallback if primary model fails
+    system_prompt_file: Optional[str] = None  # Path to system prompt file
+    allowed_tools: list[str] = Field(
+        default_factory=lambda: [
+            "Read", "Write", "Edit", "Bash", "Glob", "Grep",
+        ]
+    )
+    disallowed_tools: list[str] = Field(
+        default_factory=lambda: [
+            "WebFetch", "WebSearch",  # No web access during automated tasks
+        ]
+    )
 
 
 class SafetySettings(BaseModel):
@@ -62,6 +77,8 @@ class SupervisorSettings(BaseSettings):
     tasks_file: Path = Path("tasks.json")
     log_level: str = "INFO"
     log_file: Optional[Path] = Path("logs/supervisor.log")
+    batch_size: int = 5  # Max tasks per batch in batch mode
+    quality_threshold: float = 0.7  # Min quality score to accept output
 
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     safety: SafetySettings = Field(default_factory=SafetySettings)

@@ -22,8 +22,13 @@ class TestClaudeSettings:
         assert settings.model == "sonnet"
         assert settings.timeout_seconds == 1800
         assert settings.max_budget_usd is None
-        assert settings.permission_mode == "default"
-        assert settings.skip_permissions is True
+        assert settings.permission_mode == "acceptEdits"
+        assert settings.skip_permissions is False
+        assert settings.max_turns == 50
+        assert settings.fallback_model == "sonnet"
+        assert settings.session_reuse is True
+        assert "Read" in settings.allowed_tools
+        assert "WebFetch" in settings.disallowed_tools
 
     def test_custom_values(self):
         """Test custom Claude settings."""

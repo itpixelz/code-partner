@@ -16,9 +16,14 @@ from ..safety.guards import SafetyGuards
 from ..safety.night_mode import NightModeConfig, NightModeEnforcer
 from ..validation.pipeline import ValidationPipeline
 from .claude_invoker import ClaudeInvoker
+from .consistency_checker import ConsistencyChecker
+from .context_assembler import ContextAssembler
+from .done_when_verifier import DoneWhenVerifier
 from .intelligence import ErrorAnalysis, IntelligentSupervisor
 from .parallel_executor import ParallelExecutor
+from .pattern_detector import PatternDetector
 from .prompt_engine import PromptEngine
+from .quality_scorer import QualityScorer
 from .task_queue import TaskQueue
 
 # ScopeEnforcer imported when needed per-task
@@ -118,8 +123,30 @@ class Supervisor:
         # Intelligence layer for smarter execution
         self.intelligence = IntelligentSupervisor(self.settings.project_root)
 
+        # Done-when verifier for pre-check skip
+        self.verifier = DoneWhenVerifier(self.settings.project_root)
+
+        # Pattern detector for consistent code generation
+        self.pattern_detector = PatternDetector(self.settings.project_root)
+
+        # Context assembler for dependency context injection
+        self.context_assembler = ContextAssembler(self.settings.project_root)
+
+        # Quality scorer for output verification
+        self.quality_scorer = QualityScorer(self.settings.project_root)
+
+        # Consistency checker for post-run verification
+        self.consistency_checker = ConsistencyChecker(self.settings.project_root)
+
         # Checkpoint file for resume capability
         self._checkpoint_file = self.settings.project_root / ".code-partner-checkpoint.json"
+
+        # Session tracking — reuse Claude sessions to keep context alive
+        # Instead of a new Claude chat per task, we continue existing sessions
+        # so Claude remembers files it already read, patterns it learned, etc.
+        self._session_map: dict[str, str] = {}  # task_id -> session_id
+        self._scope_sessions: dict[str, str] = {}  # scope_key -> session_id
+        self._last_session_id: Optional[str] = None  # most recent session
 
     def run_loop(
         self,
@@ -180,6 +207,16 @@ class Supervisor:
             )
 
         stats.end_time = datetime.utcnow()
+
+        # Run post-run consistency checks
+        all_modified = self._collect_all_modified_files()
+        if all_modified:
+            logger.info(f"Running consistency checks on {len(all_modified)} modified files...")
+            consistency_report = self.consistency_checker.check_all(all_modified)
+            if consistency_report.has_issues:
+                logger.warning(f"Consistency check found issues:\n{consistency_report.summary()}")
+            else:
+                logger.info("Consistency checks passed")
 
         # Clean up checkpoint on successful completion
         if self._checkpoint_file.exists():
@@ -364,6 +401,29 @@ class Supervisor:
                     message=preflight.reason or "Preflight check failed",
                 )
 
+            # Pre-check: verify if done_when criteria are already met
+            verification = self.verifier.verify(task)
+            if verification.all_met:
+                logger.info(
+                    f"Task {task.id} already done "
+                    f"(all {len(verification.met)} criteria met) - skipping"
+                )
+                self.task_queue.update_status(task.id, TaskStatus.COMPLETED)
+                task.metadata.skipped_reason = "All done_when criteria already met"
+                task.add_log("Skipped - all done_when criteria already satisfied")
+                return ExecutionResult(
+                    task_id=task.id,
+                    status=TaskStatus.COMPLETED,
+                    message=f"Pre-check: all {len(verification.met)} criteria already met",
+                    attempts=0,
+                    total_cost_usd=0.0,
+                )
+            elif verification.met:
+                logger.info(
+                    f"Task {task.id}: {len(verification.met)} criteria already met, "
+                    f"{len(verification.unmet)} unmet, {len(verification.skipped)} unchecked"
+                )
+
             if dry_run:
                 logger.info(f"DRY RUN: Would execute task {task.id}")
                 prompt = self.prompt_engine.generate_prompt(task)
@@ -424,17 +484,53 @@ class Supervisor:
             attempt += 1
             logger.info(f"Attempt {attempt}/{task.max_retries}")
 
-            # Generate prompt with intelligence
+            # Generate prompt with intelligence, context, and patterns
             if attempt == 1:
-                base_prompt = self.prompt_engine.generate_prompt(task)
+                # Detect project patterns (cached after first call)
+                project_patterns = self.pattern_detector.detect().to_prompt_section()
+
+                # Gather context from completed dependency tasks
+                completed_tasks = {}
+                failed_tasks = {}
+                for dep_id in task.depends_on:
+                    try:
+                        dep_task = self.task_queue.get(dep_id)
+                        if dep_task.status == TaskStatus.COMPLETED:
+                            completed_tasks[dep_id] = dep_task
+                        elif dep_task.status in (TaskStatus.FAILED, TaskStatus.ESCALATED):
+                            failed_tasks[dep_id] = dep_task
+                    except Exception:
+                        pass
+
+                prior_context = self.context_assembler.gather_dependency_context(
+                    task, completed_tasks, failed_tasks
+                )
+
+                # Generate complexity-aware prompt (patterns/context via system prompt)
+                base_prompt = self.prompt_engine.generate_prompt_for_complexity(
+                    task,
+                    complexity=task_insight.complexity,
+                    # Patterns and context now go via --append-system-prompt
+                    # instead of being embedded in the prompt body
+                    prior_context="",
+                    project_patterns="",
+                )
                 # Enhance with gathered intelligence
                 prompt = self.intelligence.enhance_prompt(base_prompt, task, task_insight)
             elif last_error_analysis and last_error_analysis.retry_strategy != 'same':
-                # Use intelligent retry prompt based on error analysis
-                prompt = self.intelligence.generate_retry_prompt(
-                    task, last_error_analysis,
-                    self.prompt_engine.generate_prompt(task), attempt
-                )
+                # Smart retry: include partial diff if available
+                partial_diff = self._get_partial_diff(files_before)
+                if partial_diff and last_error_analysis.retry_strategy == 'targeted':
+                    prompt = self.prompt_engine.generate_retry_with_diff_prompt(
+                        task, last_error or "Unknown error", partial_diff, attempt
+                    )
+                    logger.info("Using retry-with-diff strategy")
+                else:
+                    # Use intelligent retry prompt based on error analysis
+                    prompt = self.intelligence.generate_retry_prompt(
+                        task, last_error_analysis,
+                        self.prompt_engine.generate_prompt(task), attempt
+                    )
                 logger.info(f"Using {last_error_analysis.retry_strategy} retry strategy")
             else:
                 prompt = self.prompt_engine.generate_smart_retry_prompt(
@@ -450,15 +546,42 @@ class Supervisor:
                 task.increment_attempt(last_error)
                 continue
 
-            # Invoke Claude with model selection based on task and intelligence
+            # Invoke Claude with model selection and CLI features
             model = self._select_model_for_task(task, task_insight)
-            logger.info(f"Invoking Claude CLI with model={model}...")
+            max_turns = self._select_max_turns(task, task_insight)
+            allowed_tools, disallowed_tools = self._select_tools_for_task(task)
+
+            # Session reuse: continue from existing session if available
+            session_id, continue_session = self._get_session_for_task(task)
+
+            # Build system prompt — skip patterns/context when continuing
+            # a session since Claude already has that context loaded
+            system_prompt = self._build_system_prompt(
+                project_patterns if attempt == 1 and not continue_session else "",
+                prior_context if attempt == 1 and not continue_session else "",
+                task,
+            )
+
+            logger.info(
+                f"Invoking Claude CLI: model={model}, "
+                f"max_turns={max_turns}, session={'reuse' if continue_session else 'new'}"
+            )
             response = self.claude.invoke_for_task(
                 prompt=prompt,
                 scope_dirs=task.scope.directories,
                 timeout_minutes=task.timeout_minutes,
                 model=model,
+                session_id=session_id,
+                continue_session=continue_session,
+                system_prompt=system_prompt if system_prompt else None,
+                max_turns=max_turns,
+                allowed_tools=allowed_tools,
+                disallowed_tools=disallowed_tools,
             )
+
+            # Track session for downstream task reuse
+            if response.session_id:
+                self._track_session(task, response.session_id)
             total_cost += response.cost_usd
             task.add_cost(response.cost_usd)
 
@@ -480,8 +603,8 @@ class Supervisor:
                 last_error = f"Out-of-scope modifications: {', '.join(scope_violations)}"
                 last_error_analysis = self.intelligence.analyze_error(last_error, task, attempt)
                 task.increment_attempt(last_error)
-                # Revert out-of-scope changes
-                self._revert_out_of_scope_changes(scope_violations)
+                # Log out-of-scope changes (never revert - other processes may be editing)
+                self._log_out_of_scope_changes(task, scope_violations)
                 continue
 
             logger.info("Scope check passed, running validation...")
@@ -490,9 +613,34 @@ class Supervisor:
             validation_result = self._run_validation(task, files_before)
 
             if validation_result.all_passed:
+                # Quality check on output
+                changed_files = list(self._get_git_status() - files_before)
+                quality_report = self.quality_scorer.score_task_output(task, changed_files)
+                task.metadata.quality_score = quality_report.score
+                task.metadata.modified_files = changed_files
+                logger.info(f"Quality score: {quality_report.score:.2f}")
+
+                if not quality_report.is_acceptable and attempt < task.max_retries:
+                    # Quality too low - retry with fix prompt
+                    fix_guidance = self.quality_scorer.generate_quality_fix_prompt(quality_report)
+                    last_error = (
+                        f"Quality score {quality_report.score:.2f} "
+                        f"below threshold. {fix_guidance}"
+                    )
+                    last_error_analysis = self.intelligence.analyze_error(last_error, task, attempt)
+                    task.increment_attempt(last_error)
+                    logger.warning(
+                        f"Quality below threshold "
+                        f"({quality_report.score:.2f}), retrying..."
+                    )
+                    continue
+
                 logger.info(f"Task {task.id} completed successfully")
                 self.task_queue.update_status(task.id, TaskStatus.COMPLETED)
-                task.add_log(f"Completed after {attempt} attempts")
+                task.add_log(
+                    f"Completed after {attempt} attempts "
+                    f"(quality: {quality_report.score:.2f})"
+                )
 
                 # Record successful outcome for learning
                 error_type = last_error_analysis.error_type if last_error_analysis else None
@@ -526,7 +674,17 @@ class Supervisor:
                     logger.warning("Intelligence suggests escalation")
                     break
 
-        # All retries exhausted - escalate
+        # All retries exhausted - track modified files for downstream awareness
+        files_after = self._get_git_status()
+        modified_during_task = list(files_after - files_before)
+        if modified_during_task:
+            task.metadata.modified_files = modified_during_task
+            logger.warning(
+                f"Task {task.id} failed but modified {len(modified_during_task)} files: "
+                f"{', '.join(modified_during_task[:5])}"
+            )
+
+        # Escalate
         logger.error(f"Task {task.id} failed after {task.max_retries} attempts")
         self.task_queue.update_status(task.id, TaskStatus.ESCALATED, last_error)
 
@@ -548,25 +706,156 @@ class Supervisor:
         )
 
     def _select_model_for_task(self, task: Task, insight=None) -> str:
-        """Select appropriate model based on task type, complexity, and intelligence analysis."""
+        """Select appropriate model based on task complexity and intelligence analysis."""
         # Check if task has explicit model override
         if task.metadata.assigned_model:
             return task.metadata.assigned_model
 
-        # Use intelligence recommendation if available
+        # Use intelligence recommendation (now complexity-aware)
         if insight and insight.recommended_model:
             return insight.recommended_model
 
-        # Model selection by task type
-        model_by_type = {
-            TaskType.FIX: "sonnet",       # Standard for fixes
-            TaskType.TEST: "sonnet",       # Standard for tests
-            TaskType.DOCS: "haiku",        # Haiku is sufficient for docs
-            TaskType.REFACTOR: "sonnet",   # Standard for refactoring
-            TaskType.FEATURE: "sonnet",    # Standard for features
-        }
+        # Fallback: simple keyword-based selection
+        goal_lower = task.goal.lower()
+        simple_indicators = ['__init__', 'init.py', 'index.ts', 'export', 'register', 'urls']
+        if task.type == TaskType.DOCS or any(kw in goal_lower for kw in simple_indicators):
+            return "haiku"
 
-        return model_by_type.get(task.type, self.settings.claude.model)
+        return self.settings.claude.model
+
+    def _select_max_turns(self, task: Task, insight=None) -> int:
+        """Select max agentic turns based on task complexity."""
+        base = self.settings.claude.max_turns
+        if insight:
+            complexity = insight.complexity
+            if complexity == "simple":
+                return min(base, 15)
+            elif complexity == "moderate":
+                return min(base, 30)
+            else:  # complex
+                return base
+        # Fallback: simple tasks get fewer turns
+        if task.type == TaskType.DOCS:
+            return min(base, 10)
+        return base
+
+    def _select_tools_for_task(
+        self, task: Task
+    ) -> tuple[Optional[list[str]], Optional[list[str]]]:
+        """Select allowed/disallowed tools based on task type."""
+        allowed = list(self.settings.claude.allowed_tools)
+        disallowed = list(self.settings.claude.disallowed_tools)
+
+        # Docs tasks don't need Bash
+        if task.type == TaskType.DOCS and "Bash" in allowed:
+            allowed.remove("Bash")
+
+        # Test tasks need Bash for running tests
+        if task.type == TaskType.TEST and "Bash" not in allowed:
+            allowed.append("Bash")
+
+        return allowed if allowed else None, disallowed if disallowed else None
+
+    def _build_system_prompt(
+        self, project_patterns: str, prior_context: str, task: Task
+    ) -> str:
+        """Build system prompt for --append-system-prompt CLI flag.
+
+        Moves project patterns and context from prompt body to system prompt,
+        keeping the main prompt focused on the task itself.
+        """
+        sections = []
+
+        if project_patterns:
+            sections.append(
+                f"## Project Patterns\nFollow these conventions:\n{project_patterns}"
+            )
+
+        if prior_context:
+            sections.append(
+                f"## Prior Work (from dependency tasks)\n{prior_context}"
+            )
+
+        # Task-specific scope rules
+        if task.scope.exclude:
+            excluded = ", ".join(task.scope.exclude)
+            sections.append(
+                f"## Excluded Files\nDo NOT modify these files: {excluded}"
+            )
+
+        return "\n\n".join(sections)
+
+    def _get_session_for_task(
+        self, task: Task
+    ) -> tuple[Optional[str], bool]:
+        """Pick the best existing Claude session to continue from.
+
+        Strategy (in priority order):
+        1. Direct dependency session — Claude already knows the code this task builds on
+        2. Same-scope session — Claude already read the same files/directories
+        3. Last session used — Claude at least has project-level context
+
+        This avoids starting a brand new Claude chat for every task, which wastes
+        time re-reading files and loses all accumulated context.
+        """
+        if not self.settings.claude.session_reuse:
+            return None, False
+
+        # 1. Direct dependency — best match, Claude built the code we depend on
+        for dep_id in reversed(task.depends_on):
+            if dep_id in self._session_map:
+                session_id = self._session_map[dep_id]
+                logger.info(
+                    f"Continuing session from dependency {dep_id} "
+                    f"(session {session_id[:12]}...)"
+                )
+                return session_id, True
+
+        # 2. Same scope area — Claude already read these files/dirs
+        scope_key = self._scope_key(task)
+        if scope_key in self._scope_sessions:
+            session_id = self._scope_sessions[scope_key]
+            logger.info(
+                f"Continuing session from same scope area "
+                f"(session {session_id[:12]}...)"
+            )
+            return session_id, True
+
+        # 3. Last session — Claude at least has project-level context
+        if self._last_session_id:
+            logger.info(
+                f"Continuing last session "
+                f"(session {self._last_session_id[:12]}...)"
+            )
+            return self._last_session_id, True
+
+        logger.info("Starting fresh Claude session (first task)")
+        return None, False
+
+    def _track_session(self, task: Task, session_id: str) -> None:
+        """Record session for future task reuse."""
+        self._session_map[task.id] = session_id
+        self._scope_sessions[self._scope_key(task)] = session_id
+        self._last_session_id = session_id
+
+    @staticmethod
+    def _scope_key(task: Task) -> str:
+        """Generate a key representing the task's scope area.
+
+        Tasks in the same directory share a scope key, so they can reuse
+        Claude sessions that already have context for that area.
+        """
+        # Use the first directory as the primary scope identifier
+        if task.scope.directories:
+            # Group by top-level app/module directory
+            first_dir = task.scope.directories[0]
+            # e.g., "src/components/" -> "src/components/"
+            return first_dir
+        if task.scope.files:
+            # Use the directory of the first file
+            from pathlib import PurePosixPath
+            return str(PurePosixPath(task.scope.files[0]).parent)
+        return "project-root"
 
     def _get_git_status(self) -> set[str]:
         """Get set of currently modified files from git."""
@@ -630,19 +919,30 @@ class Supervisor:
 
         return violations
 
-    def _revert_out_of_scope_changes(self, files: list[str]) -> None:
-        """Revert changes to out-of-scope files."""
+    def _get_partial_diff(self, files_before: set[str]) -> str:
+        """Get git diff of changes made since files_before snapshot."""
+        try:
+            result = subprocess.run(
+                ["git", "diff"],
+                cwd=self.settings.project_root,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                return result.stdout[:10000]  # Cap at 10KB
+        except Exception as e:
+            logger.debug(f"Failed to get partial diff: {e}")
+        return ""
+
+    def _log_out_of_scope_changes(self, task: Task, files: list[str]) -> None:
+        """Log out-of-scope file modifications (never revert - other processes may edit same files)."""
         for file_path in files:
-            try:
-                subprocess.run(
-                    ["git", "checkout", "--", file_path],
-                    cwd=self.settings.project_root,
-                    capture_output=True,
-                    timeout=10,
-                )
-                logger.info(f"Reverted out-of-scope change: {file_path}")
-            except Exception as e:
-                logger.warning(f"Failed to revert {file_path}: {e}")
+            logger.warning(f"Out-of-scope change detected: {file_path}")
+        task.add_log(
+            f"Out-of-scope files modified (not reverted): "
+            f"{', '.join(files)}"
+        )
 
     def _run_validation(
         self,
@@ -850,6 +1150,14 @@ class Supervisor:
         """Run a specific task by ID."""
         task = self.task_queue.get(task_id)
         return self.process_task(task, dry_run=dry_run)
+
+    def _collect_all_modified_files(self) -> list[str]:
+        """Collect all files modified by completed tasks."""
+        modified = set()
+        for task in self.task_queue.iter_by_status(TaskStatus.COMPLETED):
+            if task.metadata.modified_files:
+                modified.update(task.metadata.modified_files)
+        return list(modified)
 
     def get_status(self) -> dict:
         """Get current supervisor status."""

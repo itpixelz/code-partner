@@ -159,34 +159,137 @@ class TaskQueue:
 
 
 def create_initial_tasks_file(path: Path) -> None:
-    """Create an initial tasks.json template."""
+    """Create an initial tasks.json template with examples of all task types."""
     template = {
         "version": "1.0",
         "tasks": [
             {
-                "id": "example-task-001",
+                "id": "setup-app-structure",
+                "type": "feature",
+                "status": "pending",
+                "priority": "critical",
+                "goal": "Create the app directory structure with __init__.py, models, views, and urls modules",
+                "scope": {
+                    "files": [],
+                    "directories": ["src/myapp/"],
+                    "exclude": []
+                },
+                "constraints": [
+                    "Follow existing project patterns",
+                    "Include proper module docstrings"
+                ],
+                "done_when": [
+                    "src/myapp/__init__.py exists",
+                    "src/myapp/models.py exists",
+                    "src/myapp/views.py exists",
+                    "src/myapp/urls.py exists"
+                ],
+                "validators": ["ruff"],
+                "safety": "safe-auto",
+                "max_retries": 2,
+                "timeout_minutes": 10,
+                "depends_on": []
+            },
+            {
+                "id": "add-user-model",
+                "type": "feature",
+                "status": "pending",
+                "priority": "high",
+                "goal": "Create a User model with email, name, and created_at fields",
+                "scope": {
+                    "files": ["src/myapp/models.py"],
+                    "directories": ["src/myapp/"],
+                    "exclude": ["**/migrations/**"]
+                },
+                "constraints": [
+                    "Use the project's base model class if one exists",
+                    "Add proper field validators"
+                ],
+                "done_when": [
+                    "User class exists in models.py",
+                    "Model has email, name, and created_at fields",
+                    "No syntax errors"
+                ],
+                "validators": ["ruff", "pytest"],
+                "safety": "safe-auto",
+                "max_retries": 3,
+                "timeout_minutes": 15,
+                "depends_on": ["setup-app-structure"]
+            },
+            {
+                "id": "fix-auth-validation",
                 "type": "fix",
                 "status": "pending",
-                "priority": "medium",
-                "goal": "Example: Fix the bug in the login function",
+                "priority": "high",
+                "goal": "Fix email validation to reject invalid formats and handle edge cases",
                 "scope": {
-                    "files": ["src/auth.py"],
-                    "directories": ["src/"],
-                    "exclude": ["**/test_*"]
+                    "files": ["src/myapp/validators.py", "tests/test_validators.py"],
+                    "directories": ["src/myapp/"],
+                    "exclude": []
                 },
                 "constraints": [
                     "Do not change the function signature",
-                    "Add proper error handling"
+                    "Add proper error messages"
                 ],
                 "done_when": [
-                    "pytest passes",
+                    "pytest passes for test_validators.py",
                     "No ruff warnings"
                 ],
                 "validators": ["pytest", "ruff"],
                 "safety": "safe-auto",
                 "max_retries": 3,
-                "timeout_minutes": 30,
-                "depends_on": []
+                "timeout_minutes": 15,
+                "depends_on": ["add-user-model"]
+            },
+            {
+                "id": "add-user-tests",
+                "type": "test",
+                "status": "pending",
+                "priority": "medium",
+                "goal": "Write unit tests for the User model covering creation, validation, and edge cases",
+                "scope": {
+                    "files": ["tests/test_models.py"],
+                    "directories": ["tests/"],
+                    "exclude": []
+                },
+                "constraints": [
+                    "Use pytest fixtures",
+                    "Cover happy path and error cases",
+                    "Test field validation"
+                ],
+                "done_when": [
+                    "tests/test_models.py exists",
+                    "pytest passes with all tests green"
+                ],
+                "validators": ["pytest"],
+                "safety": "safe-auto",
+                "max_retries": 3,
+                "timeout_minutes": 15,
+                "depends_on": ["add-user-model"]
+            },
+            {
+                "id": "add-api-docs",
+                "type": "docs",
+                "status": "pending",
+                "priority": "low",
+                "goal": "Add docstrings to all public methods in the views module",
+                "scope": {
+                    "files": ["src/myapp/views.py"],
+                    "directories": [],
+                    "exclude": []
+                },
+                "constraints": [
+                    "Follow Google-style docstrings",
+                    "Do not change any code logic"
+                ],
+                "done_when": [
+                    "All public methods have docstrings"
+                ],
+                "validators": ["ruff"],
+                "safety": "safe-auto",
+                "max_retries": 2,
+                "timeout_minutes": 10,
+                "depends_on": ["setup-app-structure"]
             }
         ]
     }

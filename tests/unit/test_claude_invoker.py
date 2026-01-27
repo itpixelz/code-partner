@@ -95,15 +95,23 @@ class TestClaudeInvoker:
                 )
                 return ClaudeInvoker(settings, tmp_path)
 
+        def _make_mock_popen(self, returncode=0, stdout="", stderr=""):
+            """Create a mock Popen process."""
+            mock_proc = MagicMock()
+            mock_proc.returncode = returncode
+            mock_proc.poll.return_value = returncode  # Process already finished
+            mock_proc.stdin = MagicMock()
+            mock_proc.stdout = MagicMock()
+            mock_proc.stderr = MagicMock()
+            mock_proc.stdout.read.side_effect = [stdout, ""]
+            mock_proc.stderr.read.side_effect = [stderr, ""]
+            mock_proc.wait.return_value = returncode
+            return mock_proc
+
         def test_builds_correct_command(self, invoker):
             """Test command is built correctly."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=0,
-                    stdout='{"result": "done"}',
-                    stderr=""
-                )
-
+            mock_proc = self._make_mock_popen(stdout='{"result": "done"}')
+            with patch("subprocess.Popen", return_value=mock_proc) as mock:
                 invoker.invoke("Test prompt")
 
                 call_args = mock.call_args[0][0]
@@ -115,13 +123,8 @@ class TestClaudeInvoker:
 
         def test_includes_skip_permissions(self, invoker):
             """Test skip permissions flag is included."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=0,
-                    stdout='{"result": "done"}',
-                    stderr=""
-                )
-
+            mock_proc = self._make_mock_popen(stdout='{"result": "done"}')
+            with patch("subprocess.Popen", return_value=mock_proc) as mock:
                 invoker.invoke("Test prompt")
 
                 call_args = mock.call_args[0][0]
@@ -129,13 +132,8 @@ class TestClaudeInvoker:
 
         def test_includes_allowed_dirs(self, invoker, tmp_path):
             """Test allowed directories are passed."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=0,
-                    stdout='{"result": "done"}',
-                    stderr=""
-                )
-
+            mock_proc = self._make_mock_popen(stdout='{"result": "done"}')
+            with patch("subprocess.Popen", return_value=mock_proc) as mock:
                 invoker.invoke("Test", allowed_dirs=[tmp_path / "src"])
 
                 call_args = mock.call_args[0][0]
@@ -143,13 +141,8 @@ class TestClaudeInvoker:
 
         def test_includes_budget(self, invoker):
             """Test budget limit is passed."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=0,
-                    stdout='{"result": "done"}',
-                    stderr=""
-                )
-
+            mock_proc = self._make_mock_popen(stdout='{"result": "done"}')
+            with patch("subprocess.Popen", return_value=mock_proc) as mock:
                 invoker.invoke("Test", max_budget_usd=5.0)
 
                 call_args = mock.call_args[0][0]
@@ -158,12 +151,14 @@ class TestClaudeInvoker:
 
         def test_parses_json_response(self, invoker):
             """Test JSON response is parsed correctly."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=0,
-                    stdout='{"result": "Task completed", "total_cost_usd": 0.05, "num_turns": 3}',
-                    stderr=""
-                )
+            json_out = '{"result": "Task completed", "total_cost_usd": 0.05, "num_turns": 3}'
+            with (
+                patch.object(invoker, "_monitor_process", return_value=(json_out, "", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 0
+                mock.return_value = mock_proc
 
                 response = invoker.invoke("Test prompt")
 
@@ -173,12 +168,13 @@ class TestClaudeInvoker:
 
         def test_handles_non_json_response(self, invoker):
             """Test fallback for non-JSON response."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=0,
-                    stdout="Plain text response",
-                    stderr=""
-                )
+            with (
+                patch.object(invoker, "_monitor_process", return_value=("Plain text response", "", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 0
+                mock.return_value = mock_proc
 
                 response = invoker.invoke("Test prompt")
 
@@ -187,31 +183,37 @@ class TestClaudeInvoker:
 
         def test_handles_error_response(self, invoker):
             """Test handling of error response."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=1,
-                    stdout="",
-                    stderr="Error: something went wrong"
-                )
+            with (
+                patch.object(invoker, "_monitor_process", return_value=("", "Error: something went wrong", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 1
+                mock.return_value = mock_proc
 
                 response = invoker.invoke("Test prompt")
 
                 assert response.success is False
                 assert "something went wrong" in response.error
 
-        def test_handles_timeout(self, invoker):
-            """Test handling of timeout."""
-            with patch("subprocess.run") as mock:
-                mock.side_effect = subprocess.TimeoutExpired("claude", 300)
+        def test_handles_stall(self, invoker):
+            """Test handling of stall detection."""
+            with (
+                patch.object(invoker, "_monitor_process", return_value=("", "", True)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = -9
+                mock.return_value = mock_proc
 
                 response = invoker.invoke("Test prompt")
 
                 assert response.success is False
-                assert "timed out" in response.error.lower()
+                assert "stall" in response.error.lower()
 
         def test_handles_exception(self, invoker):
             """Test handling of unexpected exception."""
-            with patch("subprocess.run") as mock:
+            with patch("subprocess.Popen") as mock:
                 mock.side_effect = Exception("Unexpected error")
 
                 response = invoker.invoke("Test prompt")
@@ -221,12 +223,13 @@ class TestClaudeInvoker:
 
         def test_tracks_duration(self, invoker):
             """Test duration is tracked."""
-            with patch("subprocess.run") as mock:
-                mock.return_value = MagicMock(
-                    returncode=0,
-                    stdout='{"result": "done"}',
-                    stderr=""
-                )
+            with (
+                patch.object(invoker, "_monitor_process", return_value=('{"result": "done"}', "", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 0
+                mock.return_value = mock_proc
 
                 response = invoker.invoke("Test prompt")
 
