@@ -152,56 +152,64 @@ class TestClaudeInvoker:
         def test_parses_json_response(self, invoker):
             """Test JSON response is parsed correctly."""
             json_out = '{"result": "Task completed", "total_cost_usd": 0.05, "num_turns": 3}'
-            with patch.object(invoker, "_monitor_process", return_value=(json_out, "", False)):
-                with patch("subprocess.Popen") as mock:
-                    mock_proc = MagicMock()
-                    mock_proc.returncode = 0
-                    mock.return_value = mock_proc
+            with (
+                patch.object(invoker, "_monitor_process", return_value=(json_out, "", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 0
+                mock.return_value = mock_proc
 
-                    response = invoker.invoke("Test prompt")
+                response = invoker.invoke("Test prompt")
 
-                    assert response.success is True
-                    assert response.output == "Task completed"
-                    assert response.cost_usd == 0.05
+                assert response.success is True
+                assert response.output == "Task completed"
+                assert response.cost_usd == 0.05
 
         def test_handles_non_json_response(self, invoker):
             """Test fallback for non-JSON response."""
-            with patch.object(invoker, "_monitor_process", return_value=("Plain text response", "", False)):
-                with patch("subprocess.Popen") as mock:
-                    mock_proc = MagicMock()
-                    mock_proc.returncode = 0
-                    mock.return_value = mock_proc
+            with (
+                patch.object(invoker, "_monitor_process", return_value=("Plain text response", "", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 0
+                mock.return_value = mock_proc
 
-                    response = invoker.invoke("Test prompt")
+                response = invoker.invoke("Test prompt")
 
-                    assert response.success is True
-                    assert "Plain text" in response.output
+                assert response.success is True
+                assert "Plain text" in response.output
 
         def test_handles_error_response(self, invoker):
             """Test handling of error response."""
-            with patch.object(invoker, "_monitor_process", return_value=("", "Error: something went wrong", False)):
-                with patch("subprocess.Popen") as mock:
-                    mock_proc = MagicMock()
-                    mock_proc.returncode = 1
-                    mock.return_value = mock_proc
+            with (
+                patch.object(invoker, "_monitor_process", return_value=("", "Error: something went wrong", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 1
+                mock.return_value = mock_proc
 
-                    response = invoker.invoke("Test prompt")
+                response = invoker.invoke("Test prompt")
 
-                    assert response.success is False
-                    assert "something went wrong" in response.error
+                assert response.success is False
+                assert "something went wrong" in response.error
 
         def test_handles_stall(self, invoker):
             """Test handling of stall detection."""
-            with patch.object(invoker, "_monitor_process", return_value=("", "", True)):
-                with patch("subprocess.Popen") as mock:
-                    mock_proc = MagicMock()
-                    mock_proc.returncode = -9
-                    mock.return_value = mock_proc
+            with (
+                patch.object(invoker, "_monitor_process", return_value=("", "", True)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = -9
+                mock.return_value = mock_proc
 
-                    response = invoker.invoke("Test prompt")
+                response = invoker.invoke("Test prompt")
 
-                    assert response.success is False
-                    assert "stall" in response.error.lower()
+                assert response.success is False
+                assert "stall" in response.error.lower()
 
         def test_handles_exception(self, invoker):
             """Test handling of unexpected exception."""
@@ -215,15 +223,17 @@ class TestClaudeInvoker:
 
         def test_tracks_duration(self, invoker):
             """Test duration is tracked."""
-            with patch.object(invoker, "_monitor_process", return_value=('{"result": "done"}', "", False)):
-                with patch("subprocess.Popen") as mock:
-                    mock_proc = MagicMock()
-                    mock_proc.returncode = 0
-                    mock.return_value = mock_proc
+            with (
+                patch.object(invoker, "_monitor_process", return_value=('{"result": "done"}', "", False)),
+                patch("subprocess.Popen") as mock,
+            ):
+                mock_proc = MagicMock()
+                mock_proc.returncode = 0
+                mock.return_value = mock_proc
 
-                    response = invoker.invoke("Test prompt")
+                response = invoker.invoke("Test prompt")
 
-                    assert response.duration_seconds >= 0
+                assert response.duration_seconds >= 0
 
     class TestInvokeForTask:
         """Tests for invoke_for_task method."""
