@@ -131,7 +131,7 @@ class QualityScorer:
 
     def _check_stubs(self, content: str, file_path: str, ext: str) -> list[str]:
         """Check for stub/incomplete patterns in code."""
-        stubs = []
+        stubs: list[str] = []
 
         if ext == '.py':
             patterns = self.STUB_PATTERNS_PY

@@ -132,7 +132,7 @@ class DependencyGraph:
 
     def get_critical_path(self) -> list[str]:
         """Get the longest dependency chain (critical path)."""
-        memo = {}
+        memo: dict[str, list[str]] = {}
 
         def longest_chain(tid: str) -> list[str]:
             if tid in memo:
@@ -142,7 +142,7 @@ class DependencyGraph:
                 memo[tid] = [tid]
                 return [tid]
 
-            best = []
+            best: list[str] = []
             for dep in deps:
                 if dep in self.tasks:
                     chain = longest_chain(dep)

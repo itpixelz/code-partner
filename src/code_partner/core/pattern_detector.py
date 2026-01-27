@@ -102,9 +102,9 @@ class PatternDetector:
         """Detect Python-specific patterns."""
         relative_imports = 0
         absolute_imports = 0
-        base_classes = {}
-        decorators = {}
-        common_imports = {}
+        base_classes: dict[str, int] = {}
+        decorators: dict[str, int] = {}
+        common_imports: dict[str, int] = {}
 
         for file_path in files:
             try:
